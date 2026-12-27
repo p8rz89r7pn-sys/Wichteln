@@ -37,27 +37,35 @@
       padding: 0;
       min-height: 100%;
       background-color: var(--night-deep);
-      background-image:
-        radial-gradient(circle at 50% 34%, var(--night-glow) 0%, transparent 56%),
-        radial-gradient(circle at 14% 12%, rgba(236, 201, 114, 0.12) 0%, transparent 38%),
-        radial-gradient(circle at 86% 88%, rgba(236, 201, 114, 0.10) 0%, transparent 40%),
-        linear-gradient(165deg, #0D251D 0%, var(--night-mid) 48%, #091913 100%);
-      background-attachment: fixed;
       color: var(--ink);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       -webkit-font-smoothing: antialiased;
       overflow-x: hidden;
     }
 
+    /* Eigene GPU-freundliche Himmels-Ebene statt background-attachment: fixed */
+    .bg-sky {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-color: var(--night-deep);
+      background-image:
+        radial-gradient(circle at 50% 34%, var(--night-glow) 0%, transparent 56%),
+        radial-gradient(circle at 14% 12%, rgba(236, 201, 114, 0.12) 0%, transparent 38%),
+        radial-gradient(circle at 86% 88%, rgba(236, 201, 114, 0.10) 0%, transparent 40%),
+        linear-gradient(165deg, #0D251D 0%, var(--night-mid) 48%, #091913 100%);
+    }
+
     body {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: center;
       min-height: 100vh;
       padding:
-        max(26px, env(safe-area-inset-top))
+        max(28px, min(8vh, 76px), env(safe-area-inset-top))
         max(16px, env(safe-area-inset-right))
-        max(34px, env(safe-area-inset-bottom))
+        max(42px, env(safe-area-inset-bottom))
         max(16px, env(safe-area-inset-left));
     }
 
@@ -70,6 +78,7 @@
       pointer-events: none;
       z-index: 1;
       overflow: hidden;
+      contain: strict;
     }
 
     .festive-corner {
@@ -77,7 +86,6 @@
       width: clamp(150px, 24vw, 300px);
       height: auto;
       opacity: 0.9;
-      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.35));
     }
 
     .corner-tl { top: -8px; left: -8px; }
@@ -102,7 +110,6 @@
       width: clamp(150px, 23vw, 280px);
       height: auto;
       pointer-events: none;
-      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.38));
     }
 
     .winter-snowman-right {
@@ -112,7 +119,6 @@
       width: clamp(135px, 21vw, 248px);
       height: auto;
       pointer-events: none;
-      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.38));
     }
 
     @keyframes fairyTwinkle {
@@ -171,14 +177,15 @@
       }
     }
 
-    /* Sanftes Abdunkeln im Hintergrund waehrend der Brief schwebt */
+    /* Sanftes Abdunkeln im Hintergrund waehrend der Brief schwebt (reine GPU-Opacity) */
     .spotlight-backdrop {
       position: fixed;
       inset: 0;
-      background: radial-gradient(circle at 50% 46%, rgba(12, 26, 20, 0.40) 0%, rgba(4, 10, 8, 0.84) 76%);
+      background: radial-gradient(circle at 50% 46%, rgba(12, 26, 20, 0.42) 0%, rgba(4, 10, 8, 0.86) 76%);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: opacity;
+      transition: opacity 1.05s cubic-bezier(0.22, 1, 0.36, 1);
       z-index: 5;
     }
 
@@ -215,45 +222,84 @@
       display: flex;
     }
 
+    /* .card selbst bleibt unveraendert -> keine CPU-Border-/Gradient-Neuberechnung! */
     .card {
-      background: linear-gradient(180deg, #FFFDF9 0%, var(--paper) 100%);
-      border: 1.5px solid rgba(200, 150, 46, 0.45);
-      border-radius: 26px;
-      box-shadow:
-        0 0 0 4px rgba(200, 150, 46, 0.12),
-        var(--shadow);
       padding: 32px 28px 28px;
       position: relative;
       overflow: visible;
-      transition: background-color 0.85s ease, border-color 0.85s ease, box-shadow 0.85s ease;
     }
 
-    .card::before {
+    /* Eigene GPU-composited Papier-Flaeche, die seidenweich per opacity & scale3d wegfaded / nach unten entfaelt */
+    .card-surface {
+      position: absolute;
+      inset: 0;
+      border-radius: 26px;
+      background: linear-gradient(180deg, #FFFDF9 0%, var(--paper) 100%);
+      border: 1.5px solid rgba(200, 150, 46, 0.45);
+      box-shadow:
+        0 0 0 4px rgba(200, 150, 46, 0.12),
+        var(--shadow);
+      pointer-events: none;
+      z-index: 0;
+      transform-origin: top center;
+      transform: scale3d(1, 1, 1);
+      opacity: 1;
+      will-change: opacity, transform;
+      backface-visibility: hidden;
+      transition:
+        opacity 1.05s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 1.05s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .card-surface::after {
       content: "";
       position: absolute;
       inset: 10px;
       border: 1px solid rgba(200, 150, 46, 0.26);
       border-radius: 18px;
       pointer-events: none;
-      transition: opacity 0.6s ease;
     }
 
-    body.is-spotlight .card {
-      background: transparent;
-      border-color: transparent;
-      box-shadow: none;
+    .card > :not(.card-surface) {
+      position: relative;
+      z-index: 1;
     }
 
-    body.is-spotlight .card::before,
-    body.is-spotlight .card-header-chrome,
-    body.is-spotlight .privacy-note {
-      opacity: 0.08;
-      pointer-events: none;
-      transition: opacity 0.7s ease;
+    body.is-spotlight .card-surface {
+      opacity: 0;
+      transform: scale3d(0.97, 0.94, 1);
     }
 
     .card-header-chrome {
-      transition: opacity 0.6s ease;
+      will-change: opacity, transform;
+      backface-visibility: hidden;
+      transform: translate3d(0, 0, 0);
+      opacity: 1;
+      transition:
+        opacity 0.82s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.82s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.is-spotlight .card-header-chrome {
+      opacity: 0;
+      transform: translate3d(0, -10px, 0);
+      pointer-events: none;
+    }
+
+    .privacy-note {
+      will-change: opacity, transform;
+      backface-visibility: hidden;
+      transform: translate3d(0, 0, 0);
+      opacity: 1;
+      transition:
+        opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.is-spotlight .privacy-note {
+      opacity: 0;
+      transform: translate3d(0, 8px, 0);
+      pointer-events: none;
     }
 
     .crest {
@@ -290,7 +336,8 @@
     }
 
     /* ============================================================
-       BUEHNE: 4-SCHICHT-KUVERT FUER FLUESSIGE HAND-OEFFNUNG & RUECK-VERPACKEN
+       BUEHNE: 5-SCHICHT-SINGLE-COORDINATE-FRAME KUVERT & BRIEF
+       Kein transition: min-height -> 0 CPU-Reflow waehrend der Bewegung!
        ============================================================ */
     .stage {
       position: relative;
@@ -302,12 +349,6 @@
       flex-direction: column;
       align-items: center;
       justify-content: flex-start;
-      perspective: 1400px;
-      transition: min-height 0.75s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .stage.is-revealed-stage {
-      min-height: 458px;
     }
 
     .stage-envelope-spacer {
@@ -387,44 +428,82 @@
       }
     }
 
-    /* Gemeinsame Geometrie der 3 synchronisierten Kuvert-Schichten */
-    .env-shell {
+    /* Gemeinsamer Single-Coordinate-Frame fuer alle 5 Kuvert- & Brief-Schichten.
+       WICHTIG: Niemals opacity < 1 auf .env-assembly setzen! */
+    .env-assembly {
       position: absolute;
       top: 16px;
       left: 50%;
       width: min(100%, 404px);
       height: 258px;
-      transform: translate3d(-50%, 0, 0) scale(1);
-      will-change: transform, opacity, filter;
+      transform: translate3d(-50%, 0, 0);
+      transform-style: flat;
+      will-change: transform;
     }
 
-    .env-back-shell {
+    .env-assembly.is-flow-host {
+      position: relative;
+      top: auto;
+      left: auto;
+      width: 100%;
+      height: auto;
+      transform: none;
+      will-change: auto;
+    }
+
+    .env-assembly.shake {
+      animation: gentleShakeCentered 0.44s ease-in-out;
+    }
+
+    .env-layer {
+      position: absolute;
+      inset: 0;
+      transform-origin: 50% 0%;
+      will-change: transform, opacity;
+    }
+
+    .env-back-layer {
       z-index: 4;
       pointer-events: none;
     }
 
-    .env-front-shell {
-      z-index: 14;
-    }
-
-    .env-front-shell.is-clickable {
-      cursor: pointer;
-    }
-
-    .env-flap-shell {
+    .env-flap-layer {
+      inset: 0 0 auto 0;
       height: 156px;
       z-index: 18;
       pointer-events: none;
       perspective: 1200px;
     }
 
-    .env-seal-shell {
-      z-index: 22;
+    .env-pocket-clip {
+      position: absolute;
+      top: -900px;
+      left: 6px;
+      right: 6px;
+      bottom: 10px;
+      overflow: hidden;
+      z-index: 10;
       pointer-events: none;
     }
 
-    .env-shell.shake {
-      animation: gentleShakeCentered 0.44s ease-in-out;
+    .env-pocket-clip.is-flow-clip {
+      position: static;
+      overflow: visible;
+      z-index: 26;
+      pointer-events: auto;
+    }
+
+    .env-front-layer {
+      z-index: 14;
+    }
+
+    .env-front-layer.is-clickable {
+      cursor: pointer;
+    }
+
+    .env-seal-layer {
+      z-index: 22;
+      pointer-events: none;
     }
 
     @keyframes gentleShakeCentered {
@@ -458,6 +537,7 @@
       height: 100%;
       border-radius: 15px;
       pointer-events: none;
+      filter: drop-shadow(0 -5px 8px rgba(4, 14, 10, 0.34));
     }
 
     .envelope-address-tag {
@@ -572,9 +652,9 @@
        ============================================================ */
     .letter-card {
       position: absolute;
+      top: 900px;
       left: 50%;
-      top: 16px;
-      width: min(100%, 452px);
+      width: var(--letter-w, min(100%, 452px));
       background: linear-gradient(180deg, #FFFDF9 0%, #FDF7EA 52%, #F6E9CE 100%);
       border-radius: 20px;
       padding: 32px 26px 26px;
@@ -585,12 +665,11 @@
         0 0 0 7.5px rgba(200, 150, 46, 0.65),
         0 0 44px rgba(236, 201, 114, 0.28),
         0 30px 72px rgba(0, 0, 0, 0.45);
-      z-index: 8;
+      transform-origin: top center;
+      transform: translate3d(-50%, 28px, 0) scale(var(--letter-s-in, 0.80));
       opacity: 0;
       pointer-events: none;
-      transform: translate3d(-50%, 54px, 0) scale(0.80);
-      clip-path: inset(0% 0% 62% 0% round 18px);
-      will-change: transform, opacity, clip-path;
+      will-change: transform, opacity;
     }
 
     .letter-card::before {
@@ -607,11 +686,12 @@
       position: relative;
       left: auto;
       top: auto;
-      z-index: 26;
+      width: min(100%, 452px);
+      margin: 0 auto;
       opacity: 1;
       pointer-events: auto;
       transform: none;
-      clip-path: none;
+      will-change: auto;
     }
 
     .letter-meta {
@@ -810,6 +890,12 @@
     .seal-instruction-box {
       text-align: center;
       padding: 4px 8px 2px;
+      transition: opacity 0.28s ease;
+    }
+
+    .seal-instruction-box.is-fading-out {
+      opacity: 0;
+      pointer-events: none;
     }
 
     .seal-instruction-arrow {
@@ -961,12 +1047,13 @@
         padding: 26px 18px 22px;
       }
       .stage-envelope-spacer,
-      .env-back-shell,
-      .env-front-shell,
-      .env-seal-shell {
+      .env-assembly {
         height: 224px;
       }
-      .env-flap-shell {
+      .env-assembly.is-flow-host {
+        height: auto;
+      }
+      .env-flap-layer {
         height: 136px;
       }
       .wax-seal-btn {
@@ -984,7 +1071,8 @@
       .seal-instruction-arrow {
         animation: none !important;
       }
-      .envelope-wrap,
+      .env-assembly,
+      .env-layer,
       .envelope-flap,
       .seal-piece-left,
       .seal-piece-right,
@@ -996,6 +1084,8 @@
   </style>
 </head>
 <body>
+  <div class="bg-sky" aria-hidden="true"></div>
+
   <!-- Weihnachtliche Eck-Tannenzweige, Beeren & goldene Sterne -->
   <div class="festive-frame" aria-hidden="true">
     <svg class="festive-corner corner-tl" viewBox="0 0 260 220" fill="none">
@@ -1196,6 +1286,7 @@
     </div>
 
     <section class="card" aria-live="polite">
+      <div class="card-surface" aria-hidden="true"></div>
       <div class="card-header-chrome">
         <div class="crest" aria-hidden="true">
           <span class="crest-line"></span>
@@ -1237,217 +1328,222 @@
           <div class="sparkle-layer" id="sparkleLayer" aria-hidden="true"></div>
           <div class="stage-envelope-spacer" id="envelopeSpacer" aria-hidden="true"></div>
 
-          <!-- SCHICHT 1: Rueckwand des Briefumschlags (hinter dem Brief) -->
-          <div class="env-shell env-back-shell" id="envBackShell" aria-hidden="true">
-            <div class="envelope-back"></div>
-          </div>
-
-          <!-- SCHICHT 2: Goldgerahmter Brief (steckt physisch IN der Kuvert-Tasche!) -->
-          <article class="letter-card" id="letterCard" aria-live="polite">
-            <div class="letter-meta" id="letterMetaOut">&#9733; Wichteln &#9733;</div>
-            <p class="letter-lead">Deine Wichtelperson ist</p>
-            <p class="letter-receiver" id="receiverNameOut"></p>
-            <div class="letter-divider" aria-hidden="true"></div>
-            <p class="letter-quote">
-              Viel Spa&szlig; beim Aussuchen der Geschenke und ein gutes H&auml;ndchen beim Finden. Psst, nichts verraten!
-            </p>
-            <div class="letter-actions">
-              <button type="button" id="saveCardBtn" class="btn btn-gold">
-                &#128229; Erinnerungskarte speichern
-              </button>
-              <button type="button" id="hideLetterBtn" class="btn btn-secondary">
-                &#128584; Wieder verdecken
-              </button>
-              <button type="button" id="testResetInLetterBtn" class="btn btn-test-reset hidden">
-                &#128260; Test auf diesem Ger&auml;t zur&uuml;cksetzen
-              </button>
+          <!-- SINGLE-COORDINATE-FRAME: Alle 5 Kuvert- & Brief-Schichten in #envAssembly -->
+          <div class="env-assembly" id="envAssembly">
+            <!-- SCHICHT 1: Rueckwand des Briefumschlags (hinter dem Brief) -->
+            <div class="env-layer env-back-layer" id="envBackLayer" aria-hidden="true">
+              <div class="envelope-back"></div>
             </div>
-            <div id="saveFeedback" class="message-box message-ok"></div>
-            <div id="keepsakePreviewWrap" class="keepsake-preview-wrap hidden">
-              <img id="keepsakePreviewImg" alt="Vorschau deiner Wichtel-Erinnerungskarte">
-              <p class="keepsake-preview-hint">
-                Tipp f&uuml;rs Handy: Bild lange antippen &rarr; &bdquo;In Fotos sichern&ldquo;.
-              </p>
+
+            <!-- SCHICHT 2: Obere Dreiecks-Klappe (klappt 3D nach hinten: z-index 18 -> 5) -->
+            <div class="env-layer env-flap-layer" id="envFlapLayer" aria-hidden="true">
+              <div class="envelope-flap" id="envelopeFlap">
+                <svg viewBox="0 0 404 156" preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id="flapGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                      <stop offset="0%" stop-color="#2D755B"/>
+                      <stop offset="52%" stop-color="#1D5440"/>
+                      <stop offset="100%" stop-color="#123A2B"/>
+                    </linearGradient>
+                  </defs>
+                  <path d="M 14 0 L 390 0 Q 404 0 404 14 L 404 18 L 202 152 L 0 18 L 0 14 Q 0 0 14 0 Z" fill="url(#flapGrad)"/>
+                  <path d="M 2 18 L 202 150 L 402 18" fill="none" stroke="#ECC972" stroke-width="3" stroke-linejoin="round"/>
+                  <path d="M 18 14 L 202 136 L 386 14" fill="none" stroke="rgba(236,201,114,0.48)" stroke-width="1.3" stroke-linejoin="round"/>
+                </svg>
+              </div>
             </div>
-          </article>
 
-          <!-- SCHICHT 3: Vordere Falt-Tasche + antikes Wachssiegel (ueber dem Schlitz) -->
-          <div class="env-shell env-front-shell" id="envFrontShell">
-            <svg class="envelope-body-svg" viewBox="0 0 404 258" preserveAspectRatio="none" aria-hidden="true">
-              <defs>
-                <linearGradient id="envLeft" x1="0%" y1="0%" x2="100%" y2="50%">
-                  <stop offset="0%" stop-color="#1E5843"/>
-                  <stop offset="100%" stop-color="#133B2C"/>
-                </linearGradient>
-                <linearGradient id="envRight" x1="100%" y1="0%" x2="0%" y2="50%">
-                  <stop offset="0%" stop-color="#1A503C"/>
-                  <stop offset="100%" stop-color="#103427"/>
-                </linearGradient>
-                <linearGradient id="envBottom" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stop-color="#1E5A44"/>
-                  <stop offset="100%" stop-color="#113528"/>
-                </linearGradient>
-              </defs>
-              <polygon points="0,0 198,136 0,258" fill="url(#envLeft)"/>
-              <polygon points="404,0 206,136 404,258" fill="url(#envRight)"/>
-              <polygon points="0,258 176,134 202,152 228,134 404,258" fill="url(#envBottom)"/>
-              <polyline points="0,258 176,134 202,152 228,134 404,258" fill="none" stroke="rgba(236,201,114,0.45)" stroke-width="1.6"/>
-              <line x1="0" y1="258" x2="176" y2="134" stroke="rgba(7,22,16,0.45)" stroke-width="3"/>
-              <line x1="404" y1="258" x2="228" y2="134" stroke="rgba(7,22,16,0.45)" stroke-width="3"/>
-              <rect x="10" y="10" width="384" height="238" rx="10" fill="none" stroke="rgba(236,201,114,0.34)" stroke-width="1.2" stroke-dasharray="5 5"/>
-            </svg>
+            <!-- SCHICHT 3: Physischer Taschen-Schlitz + goldgerahmter Brief (0 px Ueberstand unten) -->
+            <div class="env-pocket-clip" id="envPocketClip">
+              <article class="letter-card" id="letterCard" aria-live="polite">
+                <div class="letter-meta" id="letterMetaOut">&#9733; Wichteln &#9733;</div>
+                <p class="letter-lead">Deine Wichtelperson ist</p>
+                <p class="letter-receiver" id="receiverNameOut"></p>
+                <div class="letter-divider" aria-hidden="true"></div>
+                <p class="letter-quote">
+                  Viel Spa&szlig; beim Aussuchen der Geschenke und ein gutes H&auml;ndchen beim Finden. Psst, nichts verraten!
+                </p>
+                <div class="letter-actions">
+                  <button type="button" id="saveCardBtn" class="btn btn-gold">
+                    &#128229; Erinnerungskarte speichern
+                  </button>
+                  <button type="button" id="hideLetterBtn" class="btn btn-secondary">
+                    &#128584; Wieder verdecken
+                  </button>
+                  <button type="button" id="testResetInLetterBtn" class="btn btn-test-reset hidden">
+                    &#128260; Test auf diesem Ger&auml;t zur&uuml;cksetzen
+                  </button>
+                </div>
+                <div id="saveFeedback" class="message-box message-ok"></div>
+                <div id="keepsakePreviewWrap" class="keepsake-preview-wrap hidden">
+                  <img id="keepsakePreviewImg" alt="Vorschau deiner Wichtel-Erinnerungskarte">
+                  <p class="keepsake-preview-hint">
+                    Tipp f&uuml;rs Handy: Bild lange antippen &rarr; &bdquo;In Fotos sichern&ldquo;.
+                  </p>
+                </div>
+              </article>
+            </div>
 
-            <div class="envelope-address-tag" id="envelopeAddressTag">Geheim &amp; versiegelt</div>
-          </div>
-
-          <!-- SCHICHT 4: Markante obere Dreiecks-Klappe (klappt 3D nach hinten hinter den Brief) -->
-          <div class="env-shell env-flap-shell" id="envFlapShell" aria-hidden="true">
-            <div class="envelope-flap" id="envelopeFlap">
-              <svg viewBox="0 0 404 156" preserveAspectRatio="none">
+            <!-- SCHICHT 4: Vordere Falt-Tasche mit Papier-Schatten an der V-Kante -->
+            <div class="env-layer env-front-layer" id="envFrontLayer">
+              <svg class="envelope-body-svg" viewBox="0 0 404 258" preserveAspectRatio="none" aria-hidden="true">
                 <defs>
-                  <linearGradient id="flapGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stop-color="#2D755B"/>
-                    <stop offset="52%" stop-color="#1D5440"/>
-                    <stop offset="100%" stop-color="#123A2B"/>
+                  <linearGradient id="envLeft" x1="0%" y1="0%" x2="100%" y2="50%">
+                    <stop offset="0%" stop-color="#1E5843"/>
+                    <stop offset="100%" stop-color="#133B2C"/>
+                  </linearGradient>
+                  <linearGradient id="envRight" x1="100%" y1="0%" x2="0%" y2="50%">
+                    <stop offset="0%" stop-color="#1A503C"/>
+                    <stop offset="100%" stop-color="#103427"/>
+                  </linearGradient>
+                  <linearGradient id="envBottom" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#1E5A44"/>
+                    <stop offset="100%" stop-color="#113528"/>
                   </linearGradient>
                 </defs>
-                <path d="M 14 0 L 390 0 Q 404 0 404 14 L 404 18 L 202 152 L 0 18 L 0 14 Q 0 0 14 0 Z" fill="url(#flapGrad)"/>
-                <path d="M 2 18 L 202 150 L 402 18" fill="none" stroke="#ECC972" stroke-width="3" stroke-linejoin="round"/>
-                <path d="M 18 14 L 202 136 L 386 14" fill="none" stroke="rgba(236,201,114,0.48)" stroke-width="1.3" stroke-linejoin="round"/>
+                <polygon points="0,0 198,136 0,258" fill="url(#envLeft)"/>
+                <polygon points="404,0 206,136 404,258" fill="url(#envRight)"/>
+                <polygon points="0,258 176,134 202,152 228,134 404,258" fill="url(#envBottom)"/>
+                <polyline points="0,258 176,134 202,152 228,134 404,258" fill="none" stroke="rgba(236,201,114,0.45)" stroke-width="1.6"/>
+                <line x1="0" y1="258" x2="176" y2="134" stroke="rgba(7,22,16,0.45)" stroke-width="3"/>
+                <line x1="404" y1="258" x2="228" y2="134" stroke="rgba(7,22,16,0.45)" stroke-width="3"/>
+                <rect x="10" y="10" width="384" height="238" rx="10" fill="none" stroke="rgba(236,201,114,0.34)" stroke-width="1.2" stroke-dasharray="5 5"/>
               </svg>
+
+              <div class="envelope-address-tag" id="envelopeAddressTag">Geheim &amp; versiegelt</div>
             </div>
-          </div>
 
-          <!-- SCHICHT 5: Antikes mittelalterliches Wachssiegel (sitzt direkt AUF der geschlossenen Klappenspitze) -->
-          <div class="env-shell env-seal-shell" id="envSealShell">
-            <button
-              type="button"
-              id="waxSealBtn"
-              class="wax-seal-btn"
-              aria-label="Siegel brechen – klicke auf das Wachssiegel"
-            >
-              <span class="seal-aura" aria-hidden="true"></span>
-              <svg class="seal-svg" viewBox="0 0 130 130" aria-hidden="true">
-                <defs>
-                  <radialGradient id="waxBodyGrad" cx="32%" cy="26%" r="74%">
-                    <stop offset="0%" stop-color="#D4302B"/>
-                    <stop offset="32%" stop-color="#9E1A18"/>
-                    <stop offset="68%" stop-color="#6E0E0E"/>
-                    <stop offset="100%" stop-color="#3B0505"/>
-                  </radialGradient>
-                  <radialGradient id="waxWellGrad" cx="64%" cy="66%" r="68%">
-                    <stop offset="0%" stop-color="#AB1F1C"/>
-                    <stop offset="56%" stop-color="#751010"/>
-                    <stop offset="88%" stop-color="#4A0707"/>
-                    <stop offset="100%" stop-color="#310404"/>
-                  </radialGradient>
-                  <clipPath id="sealClipLeft">
-                    <path d="M 0 0 L 69 0 L 61 28 L 71 53 L 58 80 L 67 106 L 60 130 L 0 130 Z"/>
-                  </clipPath>
-                  <clipPath id="sealClipRight">
-                    <path d="M 69 0 L 130 0 L 130 130 L 60 130 L 67 106 L 58 80 L 71 53 L 61 28 Z"/>
-                  </clipPath>
-                  <g id="antiqueSealArt">
-                    <path
-                      d="M 63 5
-                         C 74 3, 83 11, 93 11
-                         C 103 11, 111 19, 113 29
-                         C 115 38, 124 44, 122 55
-                         C 120 65, 125 75, 119 86
-                         C 113 96, 115 107, 104 112
-                         C 94 117, 88 124, 74 121
-                         C 62 118, 53 126, 40 121
-                         C 28 116, 21 112, 16 101
-                         C 11 90, 5 82, 8 69
-                         C 11 56, 4 46, 12 34
-                         C 20 22, 23 13, 36 10
-                         C 49 7, 52 7, 63 5 Z"
-                      fill="url(#waxBodyGrad)"
-                      stroke="#2D0404"
-                      stroke-width="1.8"
-                    />
-                    <path
-                      d="M 22 108 C 14 111, 12 119, 19 122 C 25 125, 31 119, 29 113 Z"
-                      fill="url(#waxBodyGrad)"
-                      stroke="#2D0404"
-                      stroke-width="1.3"
-                    />
-                    <path
-                      d="M 64 13
-                         C 79 12, 95 19, 105 31
-                         C 115 43, 118 60, 114 76
-                         C 110 92, 99 106, 84 112
-                         C 68 118, 50 117, 36 109
-                         C 22 100, 14 84, 14 67
-                         C 14 49, 21 32, 34 22
-                         C 44 15, 53 13, 64 13 Z"
-                      fill="none"
-                      stroke="rgba(255, 186, 164, 0.28)"
-                      stroke-width="5.2"
-                    />
-                    <path
-                      d="M 65 16
-                         C 79 16, 94 23, 103 34
-                         C 111 45, 114 61, 110 76
-                         C 106 90, 96 102, 82 108"
-                      fill="none"
-                      stroke="rgba(45, 5, 5, 0.45)"
-                      stroke-width="2.4"
-                    />
-                    <path
-                      d="M 65 23
-                         C 83 22, 99 34, 104 52
-                         C 109 70, 102 90, 87 100
-                         C 71 110, 50 109, 36 97
-                         C 22 85, 19 64, 26 47
-                         C 33 31, 48 23, 65 23 Z"
-                      fill="url(#waxWellGrad)"
-                      stroke="#390505"
-                      stroke-width="2.6"
-                    />
-                    <circle cx="65" cy="65" r="36" fill="none" stroke="rgba(40, 4, 4, 0.58)" stroke-width="2"/>
-                    <circle cx="65" cy="65" r="33.5" fill="none" stroke="rgba(232, 198, 122, 0.46)" stroke-width="1.6" stroke-dasharray="2.2 4.6"/>
-                    <circle cx="65" cy="65" r="28" fill="none" stroke="rgba(218, 168, 92, 0.28)" stroke-width="1"/>
-                    <g transform="translate(1.8, 2.4)" opacity="0.62">
-                      <path d="M65 34 L70 53 L87 43 L77 60 L96 65 L77 70 L87 87 L70 77 L65 96 L60 77 L43 87 L53 70 L34 65 L53 60 L43 43 L60 53 Z" fill="#220202"/>
+            <!-- SCHICHT 5: Antikes mittelalterliches Wachssiegel (sitzt direkt AUF der geschlossenen Klappenspitze) -->
+            <div class="env-layer env-seal-layer" id="envSealLayer">
+              <button
+                type="button"
+                id="waxSealBtn"
+                class="wax-seal-btn"
+                aria-label="Siegel brechen – klicke auf das Wachssiegel"
+              >
+                <span class="seal-aura" aria-hidden="true"></span>
+                <svg class="seal-svg" viewBox="0 0 130 130" aria-hidden="true">
+                  <defs>
+                    <radialGradient id="waxBodyGrad" cx="32%" cy="26%" r="74%">
+                      <stop offset="0%" stop-color="#D4302B"/>
+                      <stop offset="32%" stop-color="#9E1A18"/>
+                      <stop offset="68%" stop-color="#6E0E0E"/>
+                      <stop offset="100%" stop-color="#3B0505"/>
+                    </radialGradient>
+                    <radialGradient id="waxWellGrad" cx="64%" cy="66%" r="68%">
+                      <stop offset="0%" stop-color="#AB1F1C"/>
+                      <stop offset="56%" stop-color="#751010"/>
+                      <stop offset="88%" stop-color="#4A0707"/>
+                      <stop offset="100%" stop-color="#310404"/>
+                    </radialGradient>
+                    <clipPath id="sealClipLeft">
+                      <path d="M 0 0 L 69 0 L 61 28 L 71 53 L 58 80 L 67 106 L 60 130 L 0 130 Z"/>
+                    </clipPath>
+                    <clipPath id="sealClipRight">
+                      <path d="M 69 0 L 130 0 L 130 130 L 60 130 L 67 106 L 58 80 L 71 53 L 61 28 Z"/>
+                    </clipPath>
+                    <g id="antiqueSealArt">
+                      <path
+                        d="M 63 5
+                           C 74 3, 83 11, 93 11
+                           C 103 11, 111 19, 113 29
+                           C 115 38, 124 44, 122 55
+                           C 120 65, 125 75, 119 86
+                           C 113 96, 115 107, 104 112
+                           C 94 117, 88 124, 74 121
+                           C 62 118, 53 126, 40 121
+                           C 28 116, 21 112, 16 101
+                           C 11 90, 5 82, 8 69
+                           C 11 56, 4 46, 12 34
+                           C 20 22, 23 13, 36 10
+                           C 49 7, 52 7, 63 5 Z"
+                        fill="url(#waxBodyGrad)"
+                        stroke="#2D0404"
+                        stroke-width="1.8"
+                      />
+                      <path
+                        d="M 22 108 C 14 111, 12 119, 19 122 C 25 125, 31 119, 29 113 Z"
+                        fill="url(#waxBodyGrad)"
+                        stroke="#2D0404"
+                        stroke-width="1.3"
+                      />
+                      <path
+                        d="M 64 13
+                           C 79 12, 95 19, 105 31
+                           C 115 43, 118 60, 114 76
+                           C 110 92, 99 106, 84 112
+                           C 68 118, 50 117, 36 109
+                           C 22 100, 14 84, 14 67
+                           C 14 49, 21 32, 34 22
+                           C 44 15, 53 13, 64 13 Z"
+                        fill="none"
+                        stroke="rgba(255, 186, 164, 0.28)"
+                        stroke-width="5.2"
+                      />
+                      <path
+                        d="M 65 16
+                           C 79 16, 94 23, 103 34
+                           C 111 45, 114 61, 110 76
+                           C 106 90, 96 102, 82 108"
+                        fill="none"
+                        stroke="rgba(45, 5, 5, 0.45)"
+                        stroke-width="2.4"
+                      />
+                      <path
+                        d="M 65 23
+                           C 83 22, 99 34, 104 52
+                           C 109 70, 102 90, 87 100
+                           C 71 110, 50 109, 36 97
+                           C 22 85, 19 64, 26 47
+                           C 33 31, 48 23, 65 23 Z"
+                        fill="url(#waxWellGrad)"
+                        stroke="#390505"
+                        stroke-width="2.6"
+                      />
+                      <circle cx="65" cy="65" r="36" fill="none" stroke="rgba(40, 4, 4, 0.58)" stroke-width="2"/>
+                      <circle cx="65" cy="65" r="33.5" fill="none" stroke="rgba(232, 198, 122, 0.46)" stroke-width="1.6" stroke-dasharray="2.2 4.6"/>
+                      <circle cx="65" cy="65" r="28" fill="none" stroke="rgba(218, 168, 92, 0.28)" stroke-width="1"/>
+                      <g transform="translate(1.8, 2.4)" opacity="0.62">
+                        <path d="M65 34 L70 53 L87 43 L77 60 L96 65 L77 70 L87 87 L70 77 L65 96 L60 77 L43 87 L53 70 L34 65 L53 60 L43 43 L60 53 Z" fill="#220202"/>
+                      </g>
+                      <path
+                        d="M65 34 L70 53 L87 43 L77 60 L96 65 L77 70 L87 87 L70 77 L65 96 L60 77 L43 87 L53 70 L34 65 L53 60 L43 43 L60 53 Z"
+                        fill="#B52B25"
+                        stroke="#E8C67A"
+                        stroke-width="1.15"
+                        stroke-linejoin="round"
+                      />
+                      <circle cx="65" cy="40" r="1.9" fill="#E8C67A" opacity="0.8"/>
+                      <circle cx="90" cy="65" r="1.9" fill="#E8C67A" opacity="0.8"/>
+                      <circle cx="65" cy="90" r="1.9" fill="#E8C67A" opacity="0.8"/>
+                      <circle cx="40" cy="65" r="1.9" fill="#E8C67A" opacity="0.8"/>
+                      <circle cx="65" cy="65" r="8.5" fill="#7C1111" stroke="#E8C67A" stroke-width="1.2"/>
+                      <circle cx="65" cy="65" r="3.4" fill="#E8C67A" opacity="0.85"/>
+                      <path d="M 27 32 C 35 21, 49 15, 62 15" fill="none" stroke="rgba(255,224,205,0.48)" stroke-width="2.8" stroke-linecap="round"/>
+                      <path d="M 96 98 C 102 93, 108 86, 111 77" fill="none" stroke="rgba(255,190,170,0.22)" stroke-width="2" stroke-linecap="round"/>
                     </g>
-                    <path
-                      d="M65 34 L70 53 L87 43 L77 60 L96 65 L77 70 L87 87 L70 77 L65 96 L60 77 L43 87 L53 70 L34 65 L53 60 L43 43 L60 53 Z"
-                      fill="#B52B25"
-                      stroke="#E8C67A"
-                      stroke-width="1.15"
-                      stroke-linejoin="round"
-                    />
-                    <circle cx="65" cy="40" r="1.9" fill="#E8C67A" opacity="0.8"/>
-                    <circle cx="90" cy="65" r="1.9" fill="#E8C67A" opacity="0.8"/>
-                    <circle cx="65" cy="90" r="1.9" fill="#E8C67A" opacity="0.8"/>
-                    <circle cx="40" cy="65" r="1.9" fill="#E8C67A" opacity="0.8"/>
-                    <circle cx="65" cy="65" r="8.5" fill="#7C1111" stroke="#E8C67A" stroke-width="1.2"/>
-                    <circle cx="65" cy="65" r="3.4" fill="#E8C67A" opacity="0.85"/>
-                    <path d="M 27 32 C 35 21, 49 15, 62 15" fill="none" stroke="rgba(255,224,205,0.48)" stroke-width="2.8" stroke-linecap="round"/>
-                    <path d="M 96 98 C 102 93, 108 86, 111 77" fill="none" stroke="rgba(255,190,170,0.22)" stroke-width="2" stroke-linecap="round"/>
+                  </defs>
+
+                  <g id="sealPieceLeft" class="seal-piece-left" clip-path="url(#sealClipLeft)">
+                    <use href="#antiqueSealArt"/>
                   </g>
-                </defs>
+                  <g id="sealPieceRight" class="seal-piece-right" clip-path="url(#sealClipRight)">
+                    <use href="#antiqueSealArt"/>
+                  </g>
 
-                <g id="sealPieceLeft" class="seal-piece-left" clip-path="url(#sealClipLeft)">
-                  <use href="#antiqueSealArt"/>
-                </g>
-                <g id="sealPieceRight" class="seal-piece-right" clip-path="url(#sealClipRight)">
-                  <use href="#antiqueSealArt"/>
-                </g>
-
-                <path
-                  id="sealCrackStroke"
-                  class="seal-crack-stroke"
-                  d="M 69 6 L 61 28 L 71 53 L 58 80 L 67 106 L 60 123"
-                  fill="none"
-                  stroke="#FFF3D1"
-                  stroke-width="3"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </button>
+                  <path
+                    id="sealCrackStroke"
+                    class="seal-crack-stroke"
+                    d="M 69 6 L 61 28 L 71 53 L 58 80 L 67 106 L 60 123"
+                    fill="none"
+                    stroke="#FFF3D1"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1810,6 +1906,10 @@
         return;
       }
 
+      var spotlightBackdrop = document.querySelector('.spotlight-backdrop');
+      var cardSurface = document.querySelector('.card-surface');
+      var cardHeaderChrome = document.querySelector('.card-header-chrome');
+      var privacyNote = document.querySelector('.privacy-note');
       var testBanner = document.getElementById('testBanner');
       var pageSubtitle = document.getElementById('pageSubtitle');
       var neutralPanel = document.getElementById('neutralPanel');
@@ -1819,10 +1919,12 @@
       var stageArea = document.getElementById('stageArea');
       var sparkleLayer = document.getElementById('sparkleLayer');
       var envelopeSpacer = document.getElementById('envelopeSpacer');
-      var envBackShell = document.getElementById('envBackShell');
-      var envFrontShell = document.getElementById('envFrontShell');
-      var envFlapShell = document.getElementById('envFlapShell');
-      var envSealShell = document.getElementById('envSealShell');
+      var envAssembly = document.getElementById('envAssembly');
+      var envBackLayer = document.getElementById('envBackLayer');
+      var envFlapLayer = document.getElementById('envFlapLayer');
+      var envPocketClip = document.getElementById('envPocketClip');
+      var envFrontLayer = document.getElementById('envFrontLayer');
+      var envSealLayer = document.getElementById('envSealLayer');
       var envelopeFlap = document.getElementById('envelopeFlap');
       var envelopeAddressTag = document.getElementById('envelopeAddressTag');
       var waxSealBtn = document.getElementById('waxSealBtn');
@@ -1830,7 +1932,8 @@
       var sealPieceRight = document.getElementById('sealPieceRight');
       var sealCrackStroke = document.getElementById('sealCrackStroke');
       var letterCard = document.getElementById('letterCard');
-      var allEnvShells = [envBackShell, envFrontShell, envFlapShell, envSealShell];
+      var envFadeLayers = [envBackLayer, envFlapLayer, envFrontLayer];
+      var allEnvLayers = [envBackLayer, envFlapLayer, envFrontLayer, envSealLayer];
       var letterMetaOut = document.getElementById('letterMetaOut');
       var receiverNameOut = document.getElementById('receiverNameOut');
       var saveCardBtn = document.getElementById('saveCardBtn');
@@ -1955,11 +2058,9 @@
       }
 
       function triggerShake() {
-        for (var i = 0; i < allEnvShells.length; i += 1) {
-          allEnvShells[i].classList.remove('shake');
-          void allEnvShells[i].offsetWidth;
-          allEnvShells[i].classList.add('shake');
-        }
+        envAssembly.classList.remove('shake');
+        void envAssembly.offsetWidth;
+        envAssembly.classList.add('shake');
       }
 
       function clearSparkles() {
@@ -1984,24 +2085,56 @@
       }
 
       function spawnGoldenSparkles() {
-        var count = 28;
+        var count = 19;
         for (var i = 0; i < count; i += 1) {
           var el = document.createElement('span');
           el.className = i % 2 === 0 ? 'sparkle sparkle-star' : 'sparkle sparkle-dot';
-          var startX = 14 + Math.random() * 72;
-          var startY = 40 + Math.random() * 26;
-          var driftX = (Math.random() - 0.5) * 96;
-          var driftY = -(125 + Math.random() * 125);
-          var size = i % 2 === 0 ? (10 + Math.random() * 9) : (5 + Math.random() * 5.5);
+          var startX = 16 + Math.random() * 68;
+          var startY = 16 + Math.random() * 18;
+          var driftX = (Math.random() - 0.5) * 86;
+          var driftY = -(110 + Math.random() * 110);
+          var size = i % 2 === 0 ? (9.5 + Math.random() * 8) : (4.8 + Math.random() * 4.8);
           el.style.setProperty('--x', startX.toFixed(1) + '%');
           el.style.setProperty('--y', startY.toFixed(1) + '%');
           el.style.setProperty('--size', size.toFixed(1) + 'px');
           el.style.setProperty('--dx', driftX.toFixed(1) + 'px');
           el.style.setProperty('--dy', driftY.toFixed(1) + 'px');
-          el.style.setProperty('--dur', (1.4 + Math.random() * 0.95).toFixed(2) + 's');
-          el.style.setProperty('--delay', (Math.random() * 0.55).toFixed(2) + 's');
+          el.style.setProperty('--dur', (1.35 + Math.random() * 0.85).toFixed(2) + 's');
+          el.style.setProperty('--delay', (Math.random() * 0.52).toFixed(2) + 's');
           sparkleLayer.appendChild(el);
         }
+      }
+
+      function measureGeometry() {
+        var isCompact = window.innerWidth <= 480;
+        var stageW = stageArea.clientWidth || 452;
+        var letterW = Math.min(stageW, 452);
+        stageArea.style.setProperty('--letter-w', letterW + 'px');
+
+        var inFlowHost = envAssembly.classList.contains('is-flow-host');
+        var W_env = inFlowHost ? Math.min(stageW, 404) : (envAssembly.offsetWidth || Math.min(stageW, 404));
+        var H_env = inFlowHost ? (isCompact ? 224 : 258) : (envAssembly.offsetHeight || (isCompact ? 224 : 258));
+        var H_letter = letterCard.offsetHeight || 430;
+
+        var s_in = Math.min(0.84, Math.max(0.55, (W_env - 28) / (letterW + 16)));
+        stageArea.style.setProperty('--letter-s-in', s_in.toFixed(4));
+
+        var H_scaled = Math.ceil(H_letter * s_in);
+        var L_peak = isCompact ? -52 : -68;
+        var Y_env_clear = Math.max(120, Math.round(L_peak + H_scaled + 16));
+        L_peak = Y_env_clear - H_scaled - 16;
+
+        return {
+          stageW: stageW,
+          letterW: letterW,
+          W_env: W_env,
+          H_env: H_env,
+          H_letter: H_letter,
+          s_in: s_in,
+          H_scaled: H_scaled,
+          L_peak: L_peak,
+          Y_env_clear: Y_env_clear
+        };
       }
 
       function resetStageVisuals() {
@@ -2009,24 +2142,32 @@
         isAnimating = false;
         clearSparkles();
         document.body.classList.remove('is-spotlight');
-        stageArea.classList.remove('is-revealed-stage');
+        stageArea.style.minHeight = '';
         envelopeSpacer.classList.remove('hidden');
 
-        for (var i = 0; i < allEnvShells.length; i += 1) {
-          var sh = allEnvShells[i];
-          sh.classList.remove('hidden', 'shake');
-          sh.style.opacity = '1';
-          sh.style.transform = 'translate3d(-50%, 0, 0) scale(1)';
-          sh.style.filter = 'none';
-          sh.style.visibility = 'visible';
+        envAssembly.classList.remove('is-flow-host', 'shake');
+        envAssembly.style.transform = 'translate3d(-50%, 0, 0)';
+
+        for (var i = 0; i < allEnvLayers.length; i += 1) {
+          var layer = allEnvLayers[i];
+          layer.classList.remove('hidden');
+          layer.style.opacity = '1';
+          layer.style.transform = '';
+          layer.style.visibility = 'visible';
         }
-        envFrontShell.classList.remove('is-clickable');
-        envFlapShell.style.zIndex = '18';
+        envFrontLayer.classList.remove('is-clickable');
+        envFlapLayer.style.zIndex = '18';
         envelopeFlap.style.transform = 'rotateX(0deg)';
         envelopeFlap.style.filter = 'drop-shadow(0 10px 14px rgba(5, 18, 13, 0.42))';
 
+        envPocketClip.classList.remove('is-flow-clip');
+        envPocketClip.style.overflow = '';
+        envPocketClip.style.zIndex = '';
+        envPocketClip.style.pointerEvents = '';
+
         waxSealBtn.classList.remove('is-interactive');
         waxSealBtn.style.opacity = '1';
+        waxSealBtn.style.transform = '';
         waxSealBtn.style.pointerEvents = 'auto';
         sealPieceLeft.style.transform = 'none';
         sealPieceLeft.style.opacity = '1';
@@ -2035,11 +2176,9 @@
         sealCrackStroke.style.opacity = '0';
 
         letterCard.classList.remove('is-flow');
-        letterCard.style.zIndex = '8';
         letterCard.style.opacity = '0';
         letterCard.style.pointerEvents = 'none';
-        letterCard.style.transform = 'translate3d(-50%, 54px, 0) scale(0.80)';
-        letterCard.style.clipPath = 'inset(0% 0% 62% 0% round 18px)';
+        letterCard.style.transform = '';
 
         saveFeedback.classList.remove('is-visible');
         saveFeedback.textContent = '';
@@ -2062,11 +2201,12 @@
         resetStageVisuals();
         activeLot = lot;
         envelopeAddressTag.textContent = 'F\u00fcr ' + lot.giver + ' \u00b7 Wichteln ' + lot.year;
-        envFrontShell.classList.add('is-clickable');
+        envFrontLayer.classList.add('is-clickable');
         waxSealBtn.classList.add('is-interactive');
         unlockForm.classList.add('hidden');
         returnPanel.classList.add('hidden');
-        sealReadyPanel.classList.remove('hidden');
+        returnPanel.classList.remove('is-fading-out');
+        sealReadyPanel.classList.remove('hidden', 'is-fading-out');
         sealReadySub.textContent = 'Hallo ' + lot.giver + ', dein Brief f\u00fcr ' + lot.year + ' liegt bereit.';
         pageSubtitle.textContent = 'Dein pers\u00f6nlicher, versiegelter Brief';
       }
@@ -2075,11 +2215,12 @@
         resetStageVisuals();
         activeLot = lot;
         envelopeAddressTag.textContent = 'F\u00fcr ' + lot.giver + ' \u00b7 Wichteln ' + lot.year;
-        envFrontShell.classList.add('is-clickable');
+        envFrontLayer.classList.add('is-clickable');
         waxSealBtn.classList.add('is-interactive');
         unlockForm.classList.add('hidden');
         sealReadyPanel.classList.add('hidden');
-        returnPanel.classList.remove('hidden');
+        sealReadyPanel.classList.remove('is-fading-out');
+        returnPanel.classList.remove('hidden', 'is-fading-out');
         returnGreeting.textContent = 'Willkommen zur\u00fcck, ' + lot.giver + '!';
         returnSub.textContent = 'Dein Wichtel-Brief f\u00fcr ' + lot.year + ' ist sicher auf diesem Ger\u00e4t hinterlegt.';
         pageSubtitle.textContent = 'Dein Brief wartet auf dich';
@@ -2096,30 +2237,56 @@
         cancelActiveAnimations();
         clearSparkles();
 
-        sealReadyPanel.classList.add('hidden');
-        returnPanel.classList.add('hidden');
+        // Hinweis-Text sanft ausblenden statt sofort display:none (verhindert vertikalen Kartensprung auf Desktop)
+        sealReadyPanel.classList.add('is-fading-out');
+        returnPanel.classList.add('is-fading-out');
         unlockForm.classList.add('hidden');
-        envFrontShell.classList.remove('is-clickable');
+        envFrontLayer.classList.remove('is-clickable');
         waxSealBtn.classList.remove('is-interactive');
         waxSealBtn.style.pointerEvents = 'none';
 
+        // Brief-Inhalt zuerst setzen, damit measureGeometry() die echte Brief-Hoehe misst
+        saveFeedback.classList.remove('is-visible');
+        saveFeedback.textContent = '';
+        keepsakePreviewWrap.classList.add('hidden');
+        keepsakePreviewImg.removeAttribute('src');
         letterMetaOut.textContent = '\u2605 Wichteln ' + activeLot.year + ' \u00b7 f\u00fcr ' + activeLot.giver + ' \u2605';
         receiverNameOut.textContent = activeLot.receiver;
         testResetInLetterBtn.classList.toggle('hidden', !activeIsTest);
 
         if (prefersReducedMotion() || typeof letterCard.animate !== 'function') {
-          for (var r = 0; r < allEnvShells.length; r += 1) {
-            allEnvShells[r].classList.add('hidden');
+          sealReadyPanel.classList.add('hidden');
+          returnPanel.classList.add('hidden');
+          for (var r = 0; r < allEnvLayers.length; r += 1) {
+            allEnvLayers[r].classList.add('hidden');
           }
           envelopeSpacer.classList.add('hidden');
-          document.body.classList.add('is-spotlight');
-          stageArea.classList.add('is-revealed-stage');
+          envAssembly.style.transform = '';
+          envAssembly.classList.add('is-flow-host');
+          envPocketClip.style.overflow = '';
+          envPocketClip.style.zIndex = '';
+          envPocketClip.style.pointerEvents = '';
+          envPocketClip.classList.add('is-flow-clip');
+          letterCard.style.opacity = '';
+          letterCard.style.pointerEvents = '';
+          letterCard.style.transform = '';
           letterCard.classList.add('is-flow');
+          document.body.classList.add('is-spotlight');
           isAnimating = false;
           return;
         }
 
-        // 1. Riss & organisches Aufbrechen des antiken Wachssiegels (0 - 540 ms)
+        var g = measureGeometry();
+        var sInStr = g.s_in.toFixed(4);
+        var letterPeakY = -(g.H_scaled + 16);
+
+        // Startzustand sicherstellen
+        envPocketClip.style.overflow = 'hidden';
+        envPocketClip.style.zIndex = '10';
+        letterCard.style.opacity = '0';
+        letterCard.style.transform = 'translate3d(-50%, 28px, 0) scale(' + sInStr + ')';
+
+        // 1a. Riss im antiken Wachssiegel (0 - 280 ms)
         trackAnim(
           sealCrackStroke,
           [
@@ -2131,6 +2298,7 @@
           { duration: 280, easing: 'ease-out', fill: 'forwards' }
         );
 
+        // 1b. Siegel-Haelften brechen organisch auseinander (90 - 610 ms) + Wachs-Splitter (150 ms)
         trackAnim(
           sealPieceLeft,
           [
@@ -2138,7 +2306,7 @@
             { transform: 'translate(-2px, 1px) rotate(-3deg) scale(0.98)', opacity: 1, offset: 0.22 },
             { transform: 'translate(-26px, 18px) rotate(-28deg) scale(0.82)', opacity: 0, offset: 1 }
           ],
-          { duration: 540, delay: 90, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+          { duration: 520, delay: 90, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
         );
 
         trackAnim(
@@ -2148,114 +2316,148 @@
             { transform: 'translate(2px, 1px) rotate(3deg) scale(0.98)', opacity: 1, offset: 0.22 },
             { transform: 'translate(26px, 18px) rotate(28deg) scale(0.82)', opacity: 0, offset: 1 }
           ],
-          { duration: 540, delay: 90, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+          { duration: 520, delay: 90, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
         );
 
         scheduleAnim(spawnWaxBurst, 150);
+        scheduleAnim(function () {
+          envSealLayer.style.opacity = '0';
+        }, 620);
 
-        // 2. Klappe oeffnet sich weich in einer durchgehenden Bewegung wie per Hand (210 - 930 ms)
+        // 2. Klappe oeffnet sich rein GPU-beschleunigt in 3D (220 - 840 ms; kein CPU-filter-Anim!)
         trackAnim(
           envelopeFlap,
           [
-            { transform: 'rotateX(0deg)', filter: 'drop-shadow(0 10px 14px rgba(5, 18, 13, 0.42))', offset: 0 },
-            { transform: 'rotateX(-90deg)', filter: 'drop-shadow(0 3px 6px rgba(5, 18, 13, 0.18))', offset: 0.42 },
-            { transform: 'rotateX(-176deg)', filter: 'drop-shadow(0 1px 4px rgba(5, 18, 13, 0.16))', offset: 1 }
+            { transform: 'rotateX(0deg)', offset: 0 },
+            { transform: 'rotateX(-90deg)', offset: 0.5114 },
+            { transform: 'rotateX(-176deg)', offset: 1 }
           ],
-          { duration: 720, delay: 210, easing: 'cubic-bezier(0.32, 0.04, 0.18, 1)', fill: 'forwards' }
+          { duration: 620, delay: 220, easing: 'cubic-bezier(0.32, 0.04, 0.18, 1)', fill: 'forwards' }
         );
 
-        // Genau beim 90-Grad-Durchgang wechselt die Klappe nahtlos hinter den Brief
+        // Nahtloser Ebenenwechsel der Klappe hinter den Brief beim -90deg-Durchgang
         scheduleAnim(function () {
-          envFlapShell.style.zIndex = '5';
-        }, 510);
+          envFlapLayer.style.zIndex = '5';
+        }, 413);
 
-        // 3. Brief gleitet physisch aus der Kuvert-Tasche nach oben heraus & in den Vordergrund (500 - 1680 ms)
+        // Aeusseres Papier-Fenster (.card-surface) & Kopfzeile faden frueh & seidenweich per GPU weg (ab 480 ms)
         scheduleAnim(function () {
-          stageArea.classList.add('is-revealed-stage');
-          spawnGoldenSparkles();
-        }, 560);
+          document.body.classList.add('is-spotlight');
+        }, 480);
 
+        // 3a. Zwei-Haende-Auszug: Kuvert senkt sich um Y_env_clear (660 - 1520 ms)
+        trackAnim(
+          envAssembly,
+          [
+            { transform: 'translate3d(-50%, 0px, 0)' },
+            { transform: 'translate3d(-50%, ' + g.Y_env_clear + 'px, 0)' }
+          ],
+          { duration: 860, delay: 660, easing: 'cubic-bezier(0.38, 0.05, 0.68, 0.85)', fill: 'forwards' }
+        );
+
+        // 2b + 3b + 4a. Durchgehende WAAPI-Timeline auf #letterCard (400 - 2150 ms, 0 ms Drift!)
         var letterAnim = trackAnim(
           letterCard,
           [
             {
-              transform: 'translate3d(-50%, 54px, 0) scale(0.80)',
-              clipPath: 'inset(0% 0% 62% 0% round 18px)',
+              transform: 'translate3d(-50%, 28px, 0) scale(' + sInStr + ')',
               opacity: 0,
-              offset: 0
+              offset: 0,
+              easing: 'ease-out'
             },
             {
-              transform: 'translate3d(-50%, 36px, 0) scale(0.82)',
-              clipPath: 'inset(0% 0% 52% 0% round 18px)',
+              transform: 'translate3d(-50%, 28px, 0) scale(' + sInStr + ')',
               opacity: 1,
-              offset: 0.10
+              offset: 180 / 1750,
+              easing: 'linear'
             },
             {
-              transform: 'translate3d(-50%, -44px, 0) scale(0.92)',
-              clipPath: 'inset(0% 0% 0% 0% round 18px)',
+              transform: 'translate3d(-50%, 28px, 0) scale(' + sInStr + ')',
               opacity: 1,
-              offset: 0.48
+              offset: 260 / 1750,
+              easing: 'cubic-bezier(0.38, 0.05, 0.68, 0.85)'
             },
             {
-              transform: 'translate3d(-50%, -14px, 0) scale(0.985)',
-              clipPath: 'inset(0% 0% 0% 0% round 20px)',
+              transform: 'translate3d(-50%, ' + letterPeakY + 'px, 0) scale(' + sInStr + ')',
               opacity: 1,
-              offset: 0.78
+              offset: 0.64,
+              easing: 'cubic-bezier(0.22, 0.92, 0.30, 1)'
             },
             {
-              transform: 'translate3d(-50%, 0px, 0) scale(1)',
-              clipPath: 'inset(0% 0% 0% 0% round 20px)',
+              transform: 'translate3d(-50%, ' + (-g.Y_env_clear) + 'px, 0) scale(1)',
               opacity: 1,
               offset: 1
             }
           ],
-          { duration: 1200, delay: 500, easing: 'cubic-bezier(0.22, 0.88, 0.28, 1)', fill: 'forwards' }
+          { duration: 1750, delay: 400, easing: 'linear', fill: 'forwards' }
         );
 
-        // Sobald der Brief den oberen Kuvert-Rand frei passiert hat, uebernimmt er den Vordergrund
-        scheduleAnim(function () {
-          letterCard.style.zIndex = '26';
-        }, 1050);
+        scheduleAnim(spawnGoldenSparkles, 700);
 
-        // 4. Alle 3 Kuvert-Schichten sinken synchron nach unten & weich in den Hintergrund weg (960 - 1900 ms)
-        scheduleAnim(function () {
-          document.body.classList.add('is-spotlight');
-        }, 900);
-
-        var envFallKeyframes = [
-          { transform: 'translate3d(-50%, 0px, 0) scale(1)', opacity: 1, filter: 'blur(0px)' },
-          { transform: 'translate3d(-50%, 54px, 0) scale(0.93)', opacity: 0.78, filter: 'blur(0.6px)', offset: 0.38 },
-          { transform: 'translate3d(-50%, 172px, 0) scale(0.79)', opacity: 0, filter: 'blur(3px)' }
+        // 3c + 4b. Durchgehende WAAPI-Timeline auf Back/Flap/Front (1120 - 1980 ms, C1-nahtlos)
+        var envFadeKeyframes = [
+          {
+            transform: 'translate3d(0px, 0px, 0) scale(1)',
+            opacity: 1,
+            offset: 0,
+            easing: 'ease-in'
+          },
+          {
+            transform: 'translate3d(0px, 0px, 0) scale(1)',
+            opacity: 0.52,
+            offset: 400 / 860,
+            easing: 'cubic-bezier(0.25, 0.18, 0.35, 1)'
+          },
+          {
+            transform: 'translate3d(0px, 100px, 0) scale(0.88)',
+            opacity: 0,
+            offset: 1
+          }
         ];
-        var envFallOpts = { duration: 940, delay: 960, easing: 'cubic-bezier(0.30, 0.02, 0.22, 1)', fill: 'forwards' };
-        var lastEnvAnim = null;
-        for (var k = 0; k < allEnvShells.length; k += 1) {
-          lastEnvAnim = trackAnim(allEnvShells[k], envFallKeyframes, envFallOpts);
+        var envFadeOpts = { duration: 860, delay: 1120, easing: 'linear', fill: 'forwards' };
+        var lastEnvFadeAnim = null;
+        for (var k = 0; k < envFadeLayers.length; k += 1) {
+          lastEnvFadeAnim = trackAnim(envFadeLayers[k], envFadeKeyframes, envFadeOpts);
         }
 
-        // 5. Sauberer, 0-px-sprungfreier Abschluss nach dem letzten Animationsframe
+        // 3d. Handover bei 1520 ms: Brief schwebt >= 16 px frei ueber dem Kuvert-Mund -> 0 px Pop!
+        scheduleAnim(function () {
+          envPocketClip.style.overflow = 'visible';
+          envPocketClip.style.zIndex = '26';
+        }, 1520);
+
+        // 5. Finalize (0.0 px Sprung, da body oben ausgerichtet & alles darunter bereits unsichtbar)
         var finalizeOpen = function () {
           if (!isAnimating) return;
           cancelActiveAnimations();
-          for (var m = 0; m < allEnvShells.length; m += 1) {
-            allEnvShells[m].classList.add('hidden');
+          sealReadyPanel.classList.add('hidden');
+          returnPanel.classList.add('hidden');
+          for (var m = 0; m < allEnvLayers.length; m += 1) {
+            allEnvLayers[m].classList.add('hidden');
+            allEnvLayers[m].style.opacity = '';
+            allEnvLayers[m].style.transform = '';
           }
           envelopeSpacer.classList.add('hidden');
-          letterCard.style.zIndex = '';
+          envAssembly.style.transform = '';
+          envAssembly.classList.add('is-flow-host');
+          envPocketClip.style.overflow = '';
+          envPocketClip.style.zIndex = '';
+          envPocketClip.style.pointerEvents = '';
+          envPocketClip.classList.add('is-flow-clip');
           letterCard.style.opacity = '';
           letterCard.style.pointerEvents = '';
           letterCard.style.transform = '';
-          letterCard.style.clipPath = '';
           letterCard.classList.add('is-flow');
+          stageArea.style.minHeight = '';
           isAnimating = false;
         };
 
-        if (lastEnvAnim && lastEnvAnim.finished) {
-          Promise.all([lastEnvAnim.finished, letterAnim ? letterAnim.finished : Promise.resolve()])
+        if (lastEnvFadeAnim && lastEnvFadeAnim.finished && letterAnim && letterAnim.finished) {
+          Promise.all([lastEnvFadeAnim.finished, letterAnim.finished])
             .then(finalizeOpen)
             .catch(function () {});
         } else {
-          scheduleAnim(finalizeOpen, 1940);
+          scheduleAnim(finalizeOpen, 2180);
         }
       }
 
@@ -2271,32 +2473,47 @@
         cancelActiveAnimations();
         clearSparkles();
 
-        // Vorschau-Bild sauber wegklappen, damit die Karte exakt die Brief-Hoehe hat
+        // R0: Vorschau schliessen, Live-Geometrie messen, nahtlos ohne 1-px-Sprung verankern
         saveFeedback.classList.remove('is-visible');
         saveFeedback.textContent = '';
         keepsakePreviewWrap.classList.add('hidden');
         keepsakePreviewImg.removeAttribute('src');
 
-        // Karte nahtlos an exakt derselben y=16px-Position wieder absolut verankern
+        var g = measureGeometry();
+        var sInStr = g.s_in.toFixed(4);
+        var letterPeakY = -(g.H_scaled + 16);
+
+        // stageArea bleibt direkt auf geschlossener Standard-Hoehe, waehrend .card-surface noch opacity:0 ist -> 0 px Groessensprung beim Wiedereinblenden!
+        stageArea.style.minHeight = '';
+
+        envAssembly.classList.remove('is-flow-host');
+        envAssembly.style.transform = 'translate3d(-50%, ' + g.Y_env_clear + 'px, 0)';
+
+        envPocketClip.classList.remove('is-flow-clip');
+        envPocketClip.style.overflow = 'visible';
+        envPocketClip.style.zIndex = '26';
+        envPocketClip.style.pointerEvents = 'none';
+
         letterCard.classList.remove('is-flow');
-        letterCard.style.zIndex = '26';
         letterCard.style.opacity = '1';
         letterCard.style.pointerEvents = 'none';
-        letterCard.style.transform = 'translate3d(-50%, 0px, 0) scale(1)';
-        letterCard.style.clipPath = 'inset(0% 0% 0% 0% round 20px)';
+        letterCard.style.transform = 'translate3d(-50%, ' + (-g.Y_env_clear) + 'px, 0) scale(1)';
 
-        // Offenen Briefumschlag (Klappe oben hinter dem Brief, Siegel noch ausgeblendet) unten bereitstellen
         envelopeSpacer.classList.remove('hidden');
-        for (var i = 0; i < allEnvShells.length; i += 1) {
-          allEnvShells[i].classList.remove('hidden');
-          allEnvShells[i].style.opacity = '0';
-          allEnvShells[i].style.transform = 'translate3d(-50%, 172px, 0) scale(0.79)';
-          allEnvShells[i].style.filter = 'blur(3px)';
+        for (var i = 0; i < envFadeLayers.length; i += 1) {
+          envFadeLayers[i].classList.remove('hidden');
+          envFadeLayers[i].style.opacity = '0';
+          envFadeLayers[i].style.transform = 'translate3d(0px, 100px, 0) scale(0.88)';
         }
-        envFlapShell.style.zIndex = '5';
+        envFlapLayer.style.zIndex = '5';
         envelopeFlap.style.transform = 'rotateX(-176deg)';
         envelopeFlap.style.filter = 'drop-shadow(0 1px 4px rgba(5, 18, 13, 0.16))';
+
+        envSealLayer.classList.remove('hidden');
+        envSealLayer.style.opacity = '1';
+        envSealLayer.style.transform = '';
         waxSealBtn.style.opacity = '0';
+        waxSealBtn.style.transform = 'translate(-50%, 0) scale(0.84)';
         waxSealBtn.style.pointerEvents = 'none';
         sealPieceLeft.style.transform = 'none';
         sealPieceLeft.style.opacity = '1';
@@ -2304,94 +2521,164 @@
         sealPieceRight.style.opacity = '1';
         sealCrackStroke.style.opacity = '0';
 
-        // 1. Hintergrund hellt auf & der geoeffnete Briefumschlag schwebt weich von unten nach vorne (0 - 660 ms)
-        document.body.classList.remove('is-spotlight');
-        stageArea.classList.remove('is-revealed-stage');
+        // R0-Reservierung (solange .card-surface noch opacity: 0 ist -> 0 px Hoehensprung am Ende!)
+        returnGreeting.textContent = 'Willkommen zur\u00fcck, ' + activeLot.giver + '!';
+        returnSub.textContent = 'Dein Wichtel-Brief f\u00fcr ' + activeLot.year + ' ist sicher auf diesem Ger\u00e4t hinterlegt.';
+        testResetBtn.classList.toggle('hidden', !activeIsTest);
+        sealReadyPanel.classList.add('hidden');
+        returnPanel.classList.remove('hidden', 'is-fading-out');
+        pageSubtitle.textContent = 'Dein Brief wartet auf dich';
 
+        document.body.classList.remove('is-spotlight');
+
+        // 5 koordinierte GPU-Rueck-Fades (fill: 'both' verhindert jeden 1-Frame-Flash!)
+        trackAnim(
+          spotlightBackdrop,
+          [{ opacity: 1 }, { opacity: 0 }],
+          { duration: 920, delay: 480, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' }
+        );
+
+        trackAnim(
+          cardHeaderChrome,
+          [
+            { opacity: 0, transform: 'translate3d(0, -10px, 0)' },
+            { opacity: 1, transform: 'translate3d(0, 0, 0)' }
+          ],
+          { duration: 760, delay: 560, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' }
+        );
+
+        // Papier-Fenster entfaelt sich ab dem Brief-Einschub weich nach unten (transform-origin: top center)
+        trackAnim(
+          cardSurface,
+          [
+            { opacity: 0, transform: 'scale3d(0.985, 0.78, 1)' },
+            { opacity: 1, transform: 'scale3d(1, 1, 1)' }
+          ],
+          { duration: 860, delay: 740, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' }
+        );
+
+        // Text "Siegel brechen – klicke auf das Siegel" fadet synchron zu Klappe & Siegel weich ein
+        var returnFadeAnim = trackAnim(
+          returnPanel,
+          [
+            { opacity: 0, transform: 'translate3d(0, 10px, 0)' },
+            { opacity: 1, transform: 'translate3d(0, 0, 0)' }
+          ],
+          { duration: 540, delay: 1220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' }
+        );
+
+        trackAnim(
+          privacyNote,
+          [
+            { opacity: 0, transform: 'translate3d(0, -10px, 0)' },
+            { opacity: 1, transform: 'translate3d(0, 0, 0)' }
+          ],
+          { duration: 460, delay: 1320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' }
+        );
+
+        // R1a (0 - 560 ms): Offenes Kuvert schwebt weich von unten nach oben in Bereitschaftsposition
         var envRiseKeyframes = [
-          { transform: 'translate3d(-50%, 172px, 0) scale(0.79)', opacity: 0, filter: 'blur(3px)' },
-          { transform: 'translate3d(-50%, 42px, 0) scale(0.94)', opacity: 0.84, filter: 'blur(0.5px)', offset: 0.56 },
-          { transform: 'translate3d(-50%, 0px, 0) scale(1)', opacity: 1, filter: 'blur(0px)' }
+          { transform: 'translate3d(0px, 100px, 0) scale(0.88)', opacity: 0 },
+          { transform: 'translate3d(0px, 0px, 0) scale(1)', opacity: 1 }
         ];
-        var envRiseOpts = { duration: 660, delay: 0, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' };
-        for (var k = 0; k < allEnvShells.length; k += 1) {
-          trackAnim(allEnvShells[k], envRiseKeyframes, envRiseOpts);
+        var envRiseOpts = { duration: 560, delay: 0, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' };
+        for (var k = 0; k < envFadeLayers.length; k += 1) {
+          trackAnim(envFadeLayers[k], envRiseKeyframes, envRiseOpts);
         }
 
-        // 2. Brief hebt sich leicht an und gleitet rueckwaerts tief in die Kuvert-Tasche hinein (260 - 1100 ms)
+        // R1b + R2b (0 - 1260 ms): Durchgehende Transform-Timeline auf #letterCard (0 ms Drift!)
+        //   0-560 ms    (offset 0 -> 560/1260): Anheben & Skalieren ueber den Kuvert-Mund
+        //   560-1260 ms (offset 560/1260 -> 1): Zwei-Haende-Einschub tief in die Kuvert-Tasche
         trackAnim(
           letterCard,
           [
             {
-              transform: 'translate3d(-50%, 0px, 0) scale(1)',
-              clipPath: 'inset(0% 0% 0% 0% round 20px)',
-              opacity: 1,
-              offset: 0
+              transform: 'translate3d(-50%, ' + (-g.Y_env_clear) + 'px, 0) scale(1)',
+              offset: 0,
+              easing: 'cubic-bezier(0.25, 0.85, 0.30, 1)'
             },
             {
-              transform: 'translate3d(-50%, -36px, 0) scale(0.92)',
-              clipPath: 'inset(0% 0% 0% 0% round 18px)',
-              opacity: 1,
-              offset: 0.34
+              transform: 'translate3d(-50%, ' + letterPeakY + 'px, 0) scale(' + sInStr + ')',
+              offset: 560 / 1260,
+              easing: 'cubic-bezier(0.32, 0.15, 0.62, 0.95)'
             },
             {
-              transform: 'translate3d(-50%, 34px, 0) scale(0.82)',
-              clipPath: 'inset(0% 0% 52% 0% round 18px)',
-              opacity: 1,
-              offset: 0.84
-            },
-            {
-              transform: 'translate3d(-50%, 54px, 0) scale(0.80)',
-              clipPath: 'inset(0% 0% 62% 0% round 18px)',
-              opacity: 0,
+              transform: 'translate3d(-50%, 28px, 0) scale(' + sInStr + ')',
               offset: 1
             }
           ],
-          { duration: 840, delay: 260, easing: 'cubic-bezier(0.32, 0.04, 0.22, 1)', fill: 'forwards' }
+          { duration: 1260, delay: 0, easing: 'linear', fill: 'forwards' }
         );
 
-        // Sobald der Brief ueber dem Kuvert-Schlitz abtaucht, schlaegt er hinter die vordere Tasche
+        // R2c (1120 - 1260 ms): Brief-Fade (getrennte Property opacity -> 100 % konfliktfrei)
+        trackAnim(
+          letterCard,
+          [
+            { opacity: 1 },
+            { opacity: 0 }
+          ],
+          { duration: 140, delay: 1120, easing: 'ease-in', fill: 'forwards' }
+        );
+
+        // R1c (bei 560 ms): Clip-Handover bei >= 16 px Luftspalt -> 0 px Pop! (kein minHeight-Reflow!)
         scheduleAnim(function () {
-          letterCard.style.zIndex = '8';
+          envPocketClip.style.overflow = 'hidden';
+          envPocketClip.style.zIndex = '10';
         }, 560);
 
-        // 3. Dreiecksklappe faltet sich sanft wieder nach unten zu (900 - 1440 ms)
+        // R2a (560 - 1260 ms): Kuvert hebt sich synchron zum Brief-Einschub auf 0 px
+        trackAnim(
+          envAssembly,
+          [
+            { transform: 'translate3d(-50%, ' + g.Y_env_clear + 'px, 0)' },
+            { transform: 'translate3d(-50%, 0px, 0)' }
+          ],
+          { duration: 700, delay: 560, easing: 'cubic-bezier(0.32, 0.15, 0.62, 0.95)', fill: 'forwards' }
+        );
+
+        // R3 (1180 - 1640 ms): Klappe faltet sich rein GPU-beschleunigt zu (kein CPU-filter-Anim!)
         var flapCloseAnim = trackAnim(
           envelopeFlap,
           [
-            { transform: 'rotateX(-176deg)', filter: 'drop-shadow(0 1px 4px rgba(5, 18, 13, 0.16))', offset: 0 },
-            { transform: 'rotateX(-90deg)', filter: 'drop-shadow(0 3px 6px rgba(5, 18, 13, 0.20))', offset: 0.45 },
-            { transform: 'rotateX(0deg)', filter: 'drop-shadow(0 10px 14px rgba(5, 18, 13, 0.42))', offset: 1 }
+            { transform: 'rotateX(-176deg)', offset: 0 },
+            { transform: 'rotateX(-90deg)', offset: 0.4886 },
+            { transform: 'rotateX(0deg)', offset: 1 }
           ],
-          { duration: 560, delay: 900, easing: 'cubic-bezier(0.28, 0.04, 0.20, 1)', fill: 'forwards' }
+          { duration: 460, delay: 1180, easing: 'cubic-bezier(0.28, 0.04, 0.20, 1)', fill: 'forwards' }
         );
 
+        // Exakt beim -90deg-Durchgang nach vorne vor #envFrontLayer (verhindert 4-Frame-Pop)
         scheduleAnim(function () {
-          envFlapShell.style.zIndex = '18';
-        }, 1150);
+          envFlapLayer.style.zIndex = '18';
+        }, 1315);
 
-        // 4. Antikes Wachssiegel erscheint weich wieder auf der geschlossenen Spitze (1260 - 1560 ms)
+        // R4 (1500 - 1780 ms): Antikes Wachssiegel erscheint weich wieder auf der Klappenspitze
         var sealReturnAnim = trackAnim(
           waxSealBtn,
           [
             { opacity: 0, transform: 'translate(-50%, 0) scale(0.84)' },
             { opacity: 1, transform: 'translate(-50%, 0) scale(1)' }
           ],
-          { duration: 300, delay: 1260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+          { duration: 280, delay: 1500, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
         );
 
+        // R5: Finalize bei 1780 ms (0.0 px Sprung & 0 Flash, da returnPanel & cardSurface bereits voll da sind)
         var finalizeClose = function () {
           if (!isAnimating) return;
           isAnimating = false;
           showReturnMode(activeLot);
         };
 
-        if (sealReturnAnim && sealReturnAnim.finished && flapCloseAnim && flapCloseAnim.finished) {
-          Promise.all([flapCloseAnim.finished, sealReturnAnim.finished])
+        if (
+          sealReturnAnim && sealReturnAnim.finished &&
+          flapCloseAnim && flapCloseAnim.finished &&
+          returnFadeAnim && returnFadeAnim.finished
+        ) {
+          Promise.all([flapCloseAnim.finished, sealReturnAnim.finished, returnFadeAnim.finished])
             .then(finalizeClose)
             .catch(function () {});
         } else {
-          scheduleAnim(finalizeClose, 1600);
+          scheduleAnim(finalizeClose, 1810);
         }
       }
 
@@ -2653,8 +2940,8 @@
         }
       });
 
-      envFrontShell.addEventListener('click', function () {
-        if (envFrontShell.classList.contains('is-clickable') && waxSealBtn.classList.contains('is-interactive')) {
+      envFrontLayer.addEventListener('click', function () {
+        if (envFrontLayer.classList.contains('is-clickable') && waxSealBtn.classList.contains('is-interactive')) {
           playSealBreakAnimation();
         }
       });
