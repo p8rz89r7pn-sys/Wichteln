@@ -712,7 +712,7 @@
 
     .letter-lead {
       margin: 0 0 8px;
-      font-size: 1.12rem;
+      font-size: 1.24rem;
       color: var(--muted);
       font-weight: 500;
     }
@@ -720,9 +720,9 @@
     .letter-receiver {
       margin: 0 0 20px;
       font-family: Georgia, "Times New Roman", serif;
-      font-size: clamp(2.15rem, 8.5vw, 2.85rem);
+      font-size: clamp(2.55rem, 9.5vw, 3.35rem);
       font-weight: 700;
-      line-height: 1.14;
+      line-height: 1.12;
       color: var(--pine);
       word-break: break-word;
     }
@@ -735,12 +735,25 @@
     }
 
     .letter-quote {
-      margin: 0 0 24px;
+      margin: 0 0 18px;
       font-family: Georgia, "Times New Roman", serif;
       font-style: italic;
-      font-size: 1.03rem;
-      line-height: 1.6;
-      color: #4A4239;
+      font-size: 1.18rem;
+      line-height: 1.58;
+      color: #3B342C;
+    }
+
+    .letter-budget {
+      display: inline-block;
+      margin: 0 auto 22px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(200, 150, 46, 0.14);
+      border: 1.5px solid rgba(200, 150, 46, 0.48);
+      color: var(--pine);
+      font-size: 1.06rem;
+      font-weight: 700;
+      line-height: 1.35;
     }
 
     .letter-actions {
@@ -1363,6 +1376,7 @@
                 <p class="letter-quote">
                   Viel Spa&szlig; beim Aussuchen der Geschenke und ein gutes H&auml;ndchen beim Finden. Psst, nichts verraten!
                 </p>
+                <p class="letter-budget hidden" id="letterBudgetOut"></p>
                 <div class="letter-actions">
                   <button type="button" id="saveCardBtn" class="btn btn-gold">
                     &#128229; Erinnerungskarte speichern
@@ -1878,6 +1892,7 @@
             year: payload.y,
             giver: payload.g,
             receiver: payload.r,
+            budget: typeof payload.b === 'string' ? payload.b : '',
             isTest: parts.isTest,
             drawId: parts.drawId
           };
@@ -1936,6 +1951,7 @@
       var allEnvLayers = [envBackLayer, envFlapLayer, envFrontLayer, envSealLayer];
       var letterMetaOut = document.getElementById('letterMetaOut');
       var receiverNameOut = document.getElementById('receiverNameOut');
+      var letterBudgetOut = document.getElementById('letterBudgetOut');
       var saveCardBtn = document.getElementById('saveCardBtn');
       var hideLetterBtn = document.getElementById('hideLetterBtn');
       var testResetInLetterBtn = document.getElementById('testResetInLetterBtn');
@@ -2016,6 +2032,7 @@
               giver: parsed.g,
               receiver: parsed.r,
               year: parsed.y,
+              budget: typeof parsed.b === 'string' ? parsed.b : '',
               isTest: Boolean(parsed.t),
               drawId: drawId
             };
@@ -2031,7 +2048,13 @@
           var isTestFlag = Boolean(lot.isTest);
           window.localStorage.setItem(
             storageKeyForDraw(drawId, isTestFlag),
-            JSON.stringify({ g: lot.giver, r: lot.receiver, y: lot.year, t: isTestFlag ? 1 : 0 })
+            JSON.stringify({
+              g: lot.giver,
+              r: lot.receiver,
+              y: lot.year,
+              b: typeof lot.budget === 'string' ? lot.budget : '',
+              t: isTestFlag ? 1 : 0
+            })
           );
         } catch (e) {
           // Best-effort im Privatmodus
@@ -2252,6 +2275,13 @@
         keepsakePreviewImg.removeAttribute('src');
         letterMetaOut.textContent = '\u2605 Wichteln ' + activeLot.year + ' \u00b7 f\u00fcr ' + activeLot.giver + ' \u2605';
         receiverNameOut.textContent = activeLot.receiver;
+        if (activeLot.budget) {
+          letterBudgetOut.textContent = 'Das Budget liegt bei ' + activeLot.budget;
+          letterBudgetOut.classList.remove('hidden');
+        } else {
+          letterBudgetOut.textContent = '';
+          letterBudgetOut.classList.add('hidden');
+        }
         testResetInLetterBtn.classList.toggle('hidden', !activeIsTest);
 
         if (prefersReducedMotion() || typeof letterCard.animate !== 'function') {
@@ -2757,32 +2787,38 @@
         ctx.stroke();
 
         ctx.fillStyle = '#5F574E';
-        ctx.font = '40px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-        ctx.fillText('Deine Wichtelperson ist', W / 2, 505);
+        ctx.font = '44px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText('Deine Wichtelperson ist', W / 2, 485);
 
-        var nameSize = 112;
+        var nameSize = 128;
         ctx.fillStyle = '#1B4B3A';
         ctx.font = 'bold ' + nameSize + 'px Georgia, serif';
-        while (ctx.measureText(activeLot.receiver).width > W - 220 && nameSize > 52) {
+        while (ctx.measureText(activeLot.receiver).width > W - 220 && nameSize > 56) {
           nameSize -= 4;
           ctx.font = 'bold ' + nameSize + 'px Georgia, serif';
         }
-        ctx.fillText(activeLot.receiver, W / 2, 650);
+        ctx.fillText(activeLot.receiver, W / 2, 640);
 
         ctx.strokeStyle = '#C8962E';
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.moveTo(W / 2 - 120, 745);
-        ctx.lineTo(W / 2 + 120, 745);
+        ctx.moveTo(W / 2 - 120, 735);
+        ctx.lineTo(W / 2 + 120, 735);
         ctx.stroke();
 
-        ctx.fillStyle = '#4B433A';
-        ctx.font = 'italic 38px Georgia, serif';
-        var quoteLines = wrapCanvasText(ctx, QUOTE_TEXT, W - 260);
-        var yPos = 860;
+        ctx.fillStyle = '#3B342C';
+        ctx.font = 'italic 44px Georgia, serif';
+        var quoteLines = wrapCanvasText(ctx, QUOTE_TEXT, W - 240);
+        var yPos = 845;
         for (var i = 0; i < quoteLines.length; i += 1) {
           ctx.fillText(quoteLines[i], W / 2, yPos);
-          yPos += 62;
+          yPos += 68;
+        }
+
+        if (activeLot.budget) {
+          ctx.fillStyle = '#1B4B3A';
+          ctx.font = 'bold 40px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+          ctx.fillText('Das Budget liegt bei ' + activeLot.budget, W / 2, yPos + 58);
         }
 
         ctx.fillStyle = '#8A8176';
